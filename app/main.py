@@ -4,7 +4,9 @@ import csv
 import io
 import json
 import os
+import re
 import secrets
+import unicodedata
 import urllib.request
 from contextlib import asynccontextmanager
 from collections import defaultdict
@@ -31,6 +33,12 @@ SECRET_KEY = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 
 
 templates = Jinja2Templates(directory=os.path.join(os.path.dirname(__file__), "templates"))
+
+
+def slug(texto: str) -> str:
+    """'Ação & Cia. Ltda' → 'acao-cia-ltda'."""
+    ascii_ = unicodedata.normalize("NFKD", texto or "").encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", ascii_.lower()).strip("-")
 
 
 def brl(cents) -> str:
@@ -317,7 +325,8 @@ def nota_pdf(request: Request, nid: int, s: Session = Depends(get_session)):
         except Exception as e:
             flash(request, f"Não consegui gerar o PDF: {e}", "erro")
             return RedirectResponse(f"/notas/{nid}", 303)
-    return FileResponse(destino, media_type="application/pdf", filename=os.path.basename(destino))
+    nome = f"{slug(n.tomador_nome) or 'nfse'}-{n.competencia.isoformat()}.pdf"
+    return FileResponse(destino, media_type="application/pdf", filename=nome)
 
 
 @app.post("/notas/{nid}/excluir")

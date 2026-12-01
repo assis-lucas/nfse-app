@@ -118,6 +118,23 @@ def test_horario_da_nota_aparece_no_fuso_de_sao_paulo():
         assert "2026-01-14 23:30" in c.get("/notas.csv").text
 
 
+def test_pdf_baixa_com_nome_do_tomador_e_competencia():
+    import os
+    from app.db import DATA_DIR, Nota, Session, engine
+    with TestClient(app) as c:
+        with Session(engine) as s:
+            n = Nota(competencia=date(2026, 10, 31), valor_cents=100, tomador_nome="Ação & Cia. Ltda")
+            s.add(n)
+            s.commit()
+            nid = n.id
+        # PDF já em cache: não depende do gerador da DANFSe
+        os.makedirs(os.path.join(DATA_DIR, "pdf"), exist_ok=True)
+        with open(os.path.join(DATA_DIR, "pdf", f"nfse-{nid}-{nid}.pdf"), "wb") as f:
+            f.write(b"%PDF-1.4")
+        r = c.get(f"/notas/{nid}/pdf")
+        assert 'filename="acao-cia-ltda-2026-10-31.pdf"' in r.headers["content-disposition"]
+
+
 def test_molde_descricao_troca_mes_e_ano_da_competencia():
     out = date(2026, 10, 30)
     molde = molde_descricao("Software development services - outubro/2026", out)
